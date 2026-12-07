@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Casa em Ordem — Painel de Limpeza Residencial</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f6f8f7;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .task-done-text {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-hide {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Casa em Ordem</h1>
+            <p id="headerDateLabel" class="text-sm text-slate-500 font-medium"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnOpenRoomModal" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition shadow-sm">
+          <i data-lucide="home" class="w-4 h-4 text-emerald-600"></i>
+          <span>Novo Cômodo</span>
+        </button>
+        <button id="btnOpenTaskModal" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova Tarefa</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-slate-200 pb-3">
+      <div class="flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-xl overflow-x-auto scrollbar-hide max-w-full">
+        <button data-tab="today" class="tab-btn px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+          <span>Foco do Dia</span>
+        </button>
+        <button data-tab="rooms" class="tab-btn px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Por Cômodo</span>
+        </button>
+        <button data-tab="schedule" class="tab-btn px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Cronograma</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnResetDay" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-800 px-2.5 py-1.5 rounded-lg hover:bg-slate-200/60 transition" title="Desmarcar tarefas concluídas do dia selecionado">
+          Desmarcar dia
+        </button>
+        <button id="btnResetAll" type="button" class="text-xs font-medium text-rose-600 hover:text-rose-700 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition" title="Restaurar rotina padrão">
+          Restaurar padrão
+        </button>
+      </div>
+    </nav>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Progresso do Dia</p>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiDoneCount" class="text-2xl font-bold text-slate-900">0/0</span>
+            <span id="kpiDonePct" class="text-sm font-semibold text-emerald-600">0%</span>
+          </div>
+          <div class="w-36 h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+            <div id="kpiProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tempo Restante</p>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="kpiMinutesLeft" class="text-2xl font-bold text-slate-900">0</span>
+            <span class="text-sm font-medium text-slate-500">min</span>
+          </div>
+          <p id="kpiTotalMinutes" class="text-xs text-slate-400 mt-1.5">Total previsto: 0 min</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="clock" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cômodos Ativos</p>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="kpiRoomsClean" class="text-2xl font-bold text-slate-900">0/0</span>
+            <span class="text-sm font-medium text-slate-500">em dia</span>
+          </div>
+          <p id="kpiNextFocus" class="text-xs text-slate-400 mt-1.5 truncate max-w-[200px]">Tudo pronto!</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+          <i data-lucide="sofa" class="w-6 h-6"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: FOCO DO DIA -->
+    <main id="view-today" class="space-y-5">
+      <!-- Day of Week & Filter Bar -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1 lg:pb-0" id="weekdaySelector">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <button data-status="all" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Todas</button>
+            <button data-status="pending" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Pendentes</button>
+            <button data-status="done" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Concluídas</button>
+          </div>
+
+          <select id="roomFilterSelect" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="all">Todos os cômodos</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Daily Tasks Grouped by Room -->
+      <div id="todayTasksContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </main>
+
+    <!-- VIEW 2: POR CÔMODO -->
+    <main id="view-rooms" class="hidden space-y-5">
+      <div id="roomsGridContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </main>
+
+    <!-- VIEW 3: CRONOGRAMA -->
+    <main id="view-schedule" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5" id="scheduleColumnsContainer">
+        <!-- Populated by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: NOVA TAREFA -->
+  <div id="taskModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="modal-panel bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Adicionar Tarefa de Limpeza</h2>
+        <button id="btnCloseTaskModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="taskForm" class="space-y-4">
+        <div>
+          <label for="taskTitle" class="block text-xs font-semibold text-slate-600 mb-1">O que precisa ser feito?</label>
+          <input id="taskTitle" type="text" required placeholder="Ex: Passar pano na varanda" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="taskRoom" class="block text-xs font-semibold text-slate-600 mb-1">Cômodo</label>
+            <select id="taskRoom" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+          <div>
+            <label for="taskMinutes" class="block text-xs font-semibold text-slate-600 mb-1">Tempo (min)</label>
+            <input id="taskMinutes" type="number" min="1" max="180" value="10" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label for="taskFreq" class="block text-xs font-semibold text-slate-600 mb-1">Frequência</label>
+          <select id="taskFreq" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="daily">Diária (todos os dias)</option>
+            <option value="weekly">Semanal (1x por semana)</option>
+            <option value="monthly">Mensal (1x por mês)</option>
+          </select>
+        </div>
+        <div id="taskWeekdayWrapper" class="hidden">
+          <label for="taskWeekday" class="block text-xs font-semibold text-slate-600 mb-1">Dia da semana</label>
+          <select id="taskWeekday" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="1">Segunda-feira</option>
+            <option value="2">Terça-feira</option>
+            <option value="3">Quarta-feira</option>
+            <option value="4">Quinta-feira</option>
+            <option value="5">Sexta-feira</option>
+            <option value="6">Sábado</option>
+            <option value="0">Domingo</option>
+          </select>
+        </div>
+        <div id="taskMonthDayWrapper" class="hidden">
+          <label for="taskMonthDay" class="block text-xs font-semibold text-slate-600 mb-1">Dia do mês (1 a 31)</label>
+          <input id="taskMonthDay" type="number" min="1" max="31" value="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelTaskModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">Salvar Tarefa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO CÔMODO -->
+  <div id="roomModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="modal-panel bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Novo Cômodo</h2>
+        <button id="btnCloseRoomModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="roomForm" class="space-y-4">
+        <div>
+          <label for="roomName" class="block text-xs font-semibold text-slate-600 mb-1">Nome do cômodo</label>
+          <input id="roomName" type="text" required placeholder="Ex: Escritório, Varanda..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ícone</label>
+          <div id="roomEmojiPicker" class="flex flex-wrap gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelRoomModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">Criar Cômodo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAÇÃO -->
+  <div id="confirmModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="modal-panel bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-2">Confirmar ação</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all">
+    <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'casa_em_ordem_v1';
+
+    const WEEKDAYS = [
+      { id: 1, short: 'Seg', full: 'Segunda-feira' },
+      { id: 2, short: 'Ter', full: 'Terça-feira' },
+      { id: 3, short: 'Qua', full: 'Quarta-feira' },
+      { id: 4, short: 'Qui', full: 'Quinta-feira' },
+      { id: 5, short: 'Sex', full: 'Sexta-feira' },
+      { id: 6, short: 'Sáb', full: 'Sábado' },
+      { id: 0, short: 'Dom', full: 'Domingo' }
+    ];
+
+    const ROOM_EMOJIS = ['🛋️', '🍳', '🚿', '🛏️', '🧺', '💻', '🌿', '🐾', '🍽️', '🚗'];
+
+    const DEFAULT_ROOMS = [
+      { id: 'sala', name: 'Sala de Estar', emoji: '🛋️' },
+      { id: 'cozinha', name: 'Cozinha', emoji: '🍳' },
+      { id: 'banheiro', name: 'Banheiro', emoji: '🚿' },
+      { id: 'quarto', name: 'Quarto', emoji: '🛏️' },
+      { id: 'lavanderia', name: 'Área de Serviço', emoji: '🧺' }
+    ];
+
+    const DEFAULT_TASKS = [
+      // Sala
+      { id: 't1', roomId: 'sala', title: 'Recolher bagunça e ajeitar almofadas', freq: 'daily', minutes: 5 },
+      { id: 't2', roomId: 'sala', title: 'Aspirar sofá, tapete e pelos de pets', freq: 'daily', minutes: 10 },
+      { id: 't3', roomId: 'sala', title: 'Tirar pó dos móveis e eletrônicos', freq: 'weekly', weekday: 2, minutes: 15 },
+      { id: 't4', roomId: 'sala', title: 'Passar pano úmido no piso', freq: 'weekly', weekday: 5, minutes: 15 },
+      { id: 't5', roomId: 'sala', title: 'Limpar janelas, vidros e persianas', freq: 'monthly', monthDay: 10, minutes: 25 },
+
+      // Cozinha
+      { id: 't6', roomId: 'cozinha', title: 'Lavar louça, limpar pia e bancadas', freq: 'daily', minutes: 15 },
+      { id: 't7', roomId: 'cozinha', title: 'Limpar fogão e tirar o lixo', freq: 'daily', minutes: 10 },
+      { id: 't8', roomId: 'cozinha', title: 'Lavar piso da cozinha', freq: 'weekly', weekday: 3, minutes: 20 },
+      { id: 't9', roomId: 'cozinha', title: 'Limpar micro-ondas e eletrodomésticos', freq: 'weekly', weekday: 6, minutes: 15 },
+      { id: 't10', roomId: 'cozinha', title: 'Limpar interior da geladeira', freq: 'monthly', monthDay: 15, minutes: 30 },
+      { id: 't11', roomId: 'cozinha', title: 'Limpar interior dos armários', freq: 'monthly', monthDay: 25, minutes: 35 },
+
+      // Banheiro
+      { id: 't12', roomId: 'banheiro', title: 'Secar pia, espelho e organizar itens', freq: 'daily', minutes: 5 },
+      { id: 't13', roomId: 'banheiro', title: 'Lavar vaso sanitário, pia e box', freq: 'weekly', weekday: 4, minutes: 25 },
+      { id: 't14', roomId: 'banheiro', title: 'Trocar toalhas de banho e rosto', freq: 'weekly', weekday: 0, minutes: 10 },
+      { id: 't15', roomId: 'banheiro', title: 'Limpar azulejos e rejuntes', freq: 'monthly', monthDay: 5, minutes: 30 },
+
+      // Quarto
+      { id: 't16', roomId: 'quarto', title: 'Arrumar a cama e guardar roupas', freq: 'daily', minutes: 5 },
+      { id: 't17', roomId: 'quarto', title: 'Aspirar e passar pano no piso', freq: 'weekly', weekday: 1, minutes: 20 },
+      { id: 't18', roomId: 'quarto', title: 'Trocar roupas de cama e fronhas', freq: 'weekly', weekday: 6, minutes: 15 },
+      { id: 't19', roomId: 'quarto', title: 'Girar o colchão e limpar embaixo da cama', freq: 'monthly', monthDay: 20, minutes: 25 },
+
+      // Área de Serviço
+      { id: 't20', roomId: 'lavanderia', title: 'Recolher e dobrar roupas secas', freq: 'daily', minutes: 10 },
+      { id: 't21', roomId: 'lavanderia', title: 'Limpar filtro da máquina e tanque', freq: 'weekly', weekday: 5, minutes: 15 },
+      { id: 't22', roomId: 'lavanderia', title: 'Limpar prateleiras e organizar produtos', freq: 'monthly', monthDay: 1, minutes: 20 }
+    ];
+
+    function getTodayDate() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getDateForWeekday(weekday) {
+      const today = getTodayDate();
+      const currentMonOffset = (today.getDay() + 6) % 7;
+      const targetMonOffset = (Number(weekday) + 6) % 7;
+      const diffDays = targetMonOffset - currentMonOffset;
+      return new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffDays);
+    }
+
+    function formatDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDateKeyForWeekday(weekday) {
+      return formatDateKey(getDateForWeekday(weekday));
+    }
+
+    let state = {
+      activeTab: 'today',
+      selectedWeekday: getTodayDate().getDay(),
+      statusFilter: 'all',
+      roomFilter: 'all',
+      selectedEmoji: ROOM_EMOJIS[5],
+      rooms: [],
+      tasks: [],
+      completedByDate: {} // { 'YYYY-MM-DD': { [taskId]: true } }
+    };
+
+    let pendingConfirmAction = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.rooms = Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : structuredClone(DEFAULT_ROOMS);
+          state.tasks = Array.isArray(parsed.tasks) && parsed.tasks.length ? parsed.tasks : structuredClone(DEFAULT_TASKS);
+          state.completedByDate = parsed.completedByDate && typeof parsed.completedByDate === 'object' ? parsed.completedByDate : {};
+          return;
+        }
+      } catch (e) {
+        // Fallback to defaults
+      }
+      state.rooms = structuredClone(DEFAULT_ROOMS);
+      state.tasks = structuredClone(DEFAULT_TASKS);
+      state.completedByDate = {};
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          rooms: state.rooms,
+          tasks: state.tasks,
+          completedByDate: state.completedByDate
+        }));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function isTaskDueOnWeekday(task, weekday) {
+      if (task.freq === 'daily') return true;
+      if (task.freq === 'weekly') return Number(task.weekday) === Number(weekday);
+      if (task.freq === 'monthly') {
+        const targetDate = getDateForWeekday(weekday);
+        const lastDayOfMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 0).getDate();
+        const effectiveDay = Math.min(Number(task.monthDay) || 1, lastDayOfMonth);
+        return effectiveDay === targetDate.getDate();
+      }
+      return false;
+    }
+
+    function getTasksForWeekday(weekday) {
+      return state.tasks.filter(t => isTaskDueOnWeekday(t, weekday));
+    }
+
+    function isTaskDone(taskId, weekday = state.selectedWeekday) {
+      const dateKey = getDateKeyForWeekday(weekday);
+      return Boolean(state.completedByDate[dateKey] && state.completedByDate[dateKey][taskId]);
+    }
+
+    function toggleTaskDone(taskId, weekday = state.selectedWeekday) {
+      const dateKey = getDateKeyForWeekday(weekday);
+      if (!state.completedByDate[dateKey]) state.completedByDate[dateKey] = {};
+      const next = !state.completedByDate[dateKey][taskId];
+      if (next) {
+        state.completedByDate[dateKey][taskId] = true;
+      } else {
+        delete state.completedByDate[dateKey][taskId];
+      }
+      saveState();
+
+      const due = getTasksForWeekday(weekday);
+      const doneCount = due.filter(t => isTaskDone(t.id, weekday)).length;
+      if (next && due.length > 0 && doneCount === due.length) {
+        showToast('Parabéns! Todas as tarefas do dia concluídas!');
+        if (typeof confetti === 'function') {
+          try {
+            confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
+          } catch (e) {}
+        }
+      }
+      render();
+    }
+
+    function deleteTask(taskId) {
+      openConfirm(
+        'Excluir tarefa',
+        'Deseja remover esta tarefa da sua rotina de limpeza?',
+        () => {
+          state.tasks = state.tasks.filter(t => t.id !== taskId);
+          Object.keys(state.completedByDate).forEach(dateKey => {
+            if (state.completedByDate[dateKey]) delete state.completedByDate[dateKey][taskId];
+          });
+          saveState();
+          render();
+          showToast('Tarefa removida.');
+        }
+      );
+    }
+
+    function deleteRoom(roomId) {
+      if (state.rooms.length <= 1) {
+        showToast('Mantenha pelo menos 1 cômodo cadastrado.');
+        return;
+      }
+      const room = state.rooms.find(r => r.id === roomId);
+      const roomTasks = state.tasks.filter(t => t.roomId === roomId);
+      const extraMsg = roomTasks.length > 0
+        ? ` Isso também removerá ${roomTasks.length} tarefa(s) desse cômodo.`
+        : '';
+      openConfirm(
+        'Excluir cômodo',
+        `Deseja remover "${room ? room.name : 'este cômodo'}"?${extraMsg}`,
+        () => {
+          const removedTaskIds = new Set(roomTasks.map(t => t.id));
+          state.rooms = state.rooms.filter(r => r.id !== roomId);
+          state.tasks = state.tasks.filter(t => t.roomId !== roomId);
+          Object.keys(state.completedByDate).forEach(dateKey => {
+            removedTaskIds.forEach(tid => {
+              if (state.completedByDate[dateKey]) delete state.completedByDate[dateKey][tid];
+            });
+          });
+          if (state.roomFilter === roomId) state.roomFilter = 'all';
+          saveState();
+          render();
+          showToast('Cômodo removido.');
+        }
+      );
+    }
+
+    function freqBadge(task) {
+      if (task.freq === 'daily') {
+        return '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">Diário</span>';
+      }
+      if (task.freq === 'weekly') {
+        const w = WEEKDAYS.find(d => d.id === Number(task.weekday));
+        return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/60">Semanal · ${w ? w.short : ''}</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/60">Mensal · Dia ${task.monthDay}</span>`;
+    }
+
+    function formatHeaderDate() {
+      const today = getTodayDate();
+      const formatted = today.toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      const capitalized = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+      const selectedW = WEEKDAYS.find(w => w.id === state.selectedWeekday);
+      const suffix = state.selectedWeekday === today.getDay()
+        ? 'Hoje'
+        : `Visualizando ${selectedW ? selectedW.full : ''}`;
+      document.getElementById('headerDateLabel').textContent = `${capitalized} • ${suffix}`;
+    }
+
+    function renderKPIs() {
+      const due = getTasksForWeekday(state.selectedWeekday);
+      const done = due.filter(t => isTaskDone(t.id));
+      const totalMin = due.reduce((sum, t) => sum + Number(t.minutes || 0), 0);
+      const leftMin = due.filter(t => !isTaskDone(t.id)).reduce((sum, t) => sum + Number(t.minutes || 0), 0);
+      const pct = due.length ? Math.round((done.length / due.length) * 100) : 100;
+
+      document.getElementById('kpiDoneCount').textContent = `${done.length}/${due.length}`;
+      document.getElementById('kpiDonePct').textContent = `${pct}%`;
+      document.getElementById('kpiProgressBar').style.width = `${pct}%`;
+      document.getElementById('kpiMinutesLeft').textContent = leftMin;
+      document.getElementById('kpiTotalMinutes').textContent = `Total previsto: ${totalMin} min`;
+
+      const activeRooms = state.rooms.filter(r => due.some(t => t.roomId === r.id));
+      const cleanRooms = activeRooms.filter(r => {
+        const rTasks = due.filter(t => t.roomId === r.id);
+        return rTasks.every(t => isTaskDone(t.id));
+      });
+      document.getElementById('kpiRoomsClean').textContent = `${cleanRooms.length}/${activeRooms.length}`;
+
+      const nextPendingRoom = activeRooms.find(r => due.some(t => t.roomId === r.id && !isTaskDone(t.id)));
+      document.getElementById('kpiNextFocus').textContent = nextPendingRoom
+        ? `Próximo foco: ${nextPendingRoom.emoji} ${nextPendingRoom.name}`
+        : 'Todos os cômodos em dia!';
+    }
+
+    function renderTabs() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.className = isActive
+          ? 'tab-btn px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap bg-white text-emerald-700 shadow-sm'
+          : 'tab-btn px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap text-slate-600 hover:text-slate-900';
+      });
+
+      document.getElementById('view-today').classList.toggle('hidden', state.activeTab !== 'today');
+      document.getElementById('view-rooms').classList.toggle('hidden', state.activeTab !== 'rooms');
+      document.getElementById('view-schedule').classList.toggle('hidden', state.activeTab !== 'schedule');
+    }
+
+    function renderWeekdaySelector() {
+      const container = document.getElementById('weekdaySelector');
+      const realTodayWeekday = getTodayDate().getDay();
+      container.innerHTML = WEEKDAYS.map(w => {
+        const isSelected = w.id === state.selectedWeekday;
+        const isToday = w.id === realTodayWeekday;
+        const count = getTasksForWeekday(w.id).length;
+        const base = isSelected
+          ? 'bg-emerald-600 text-white shadow-sm'
+          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80';
+        return `
+          <button type="button" data-weekday="${w.id}" class="weekday-btn px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shrink-0 ${base}">
+            <span>${w.short}</span>
+            ${isToday ? '<span class="w-1.5 h-1.5 rounded-full ' + (isSelected ? 'bg-white' : 'bg-emerald-500') + '" title="Hoje"></span>' : ''}
+            <span class="opacity-75 text-[11px]">(${count})</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.weekday-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedWeekday = Number(btn.dataset.weekday);
+          render();
+        });
+      });
+    }
+
+    function renderFilters() {
+      document.querySelectorAll('.status-filter-btn').forEach(btn => {
+        const active = btn.dataset.status === state.statusFilter;
+        btn.className = active
+          ? 'status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm'
+          : 'status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-500 hover:text-slate-800';
+      });
+
+      const select = document.getElementById('roomFilterSelect');
+      const currentVal = state.roomFilter;
+      select.innerHTML = '<option value="all">Todos os cômodos</option>' +
+        state.rooms.map(r => `<option value="${r.id}">${r.emoji} ${escapeHtml(r.name)}</option>`).join('');
+      select.value = state.rooms.some(r => r.id === currentVal) ? currentVal : 'all';
+      state.roomFilter = select.value;
+    }
+
+    function renderTodayView() {
+      const container = document.getElementById('todayTasksContainer');
+      const dueTasks = getTasksForWeekday(state.selectedWeekday);
+
+      const filteredRooms = state.rooms.filter(r => state.roomFilter === 'all' || r.id === state.roomFilter);
+      const cardsHtml = [];
+
+      filteredRooms.forEach(room => {
+        let roomTasks = dueTasks.filter(t => t.roomId === room.id);
+        if (roomTasks.length === 0) return;
+
+        const allRoomCount = roomTasks.length;
+        const doneRoomCount = roomTasks.filter(t => isTaskDone(t.id)).length;
+
+        if (state.statusFilter === 'pending') {
+          roomTasks = roomTasks.filter(t => !isTaskDone(t.id));
+        } else if (state.statusFilter === 'done') {
+          roomTasks = roomTasks.filter(t => isTaskDone(t.id));
+        }
+
+        if (roomTasks.length === 0) return;
+
+        roomTasks.sort((a, b) => Number(isTaskDone(a.id)) - Number(isTaskDone(b.id)));
+
+        const isRoomComplete = doneRoomCount === allRoomCount;
+
+        cardsHtml.push(`
+          <div class="bg-white rounded-2xl border ${isRoomComplete ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200/80'} shadow-sm overflow-hidden flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">${room.emoji}</span>
+                <h3 class="font-bold text-slate-800 text-sm sm:text-base">${escapeHtml(room.name)}</h3>
+              </div>
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${isRoomComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200/70 text-slate-600'}">
+                ${doneRoomCount}/${allRoomCount}
+              </span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${roomTasks.map(task => {
+                const done = isTaskDone(task.id);
+                return `
+                  <div class="px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/70 transition group">
+                    <label class="flex items-start gap-3 cursor-pointer flex-1 select-none min-w-0">
+                      <input type="checkbox" data-task-id="${task.id}" class="task-checkbox mt-0.5 w-5 h-5 rounded-md border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600 shrink-0" ${done ? 'checked' : ''} />
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium ${done ? 'task-done-text' : 'text-slate-800'}">${escapeHtml(task.title)}</p>
+                        <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                          ${freqBadge(task)}
+                          <span class="text-[11px] text-slate-400 font-medium inline-flex items-center gap-1">
+                            <i data-lucide="clock" class="w-3 h-3"></i> ${task.minutes} min
+                          </span>
+                        </div>
+                      </div>
+                    </label>
+                    <button type="button" data-delete-task="${task.id}" class="delete-task-btn opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 p-2 sm:p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Excluir tarefa">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `);
+      });
+
+      if (cardsHtml.length === 0) {
+        container.innerHTML = `
+          <div class="md:col-span-2 bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">Nenhuma tarefa encontrada neste filtro</h3>
+            <p class="text-sm text-slate-500 mt-1">Experimente mudar o filtro de status ou adicionar uma nova tarefa para este dia.</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = cardsHtml.join('');
+      }
+
+      container.querySelectorAll('.task-checkbox').forEach(cb => {
+        cb.addEventListener('change', () => toggleTaskDone(cb.dataset.taskId));
+      });
+      container.querySelectorAll('.delete-task-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteTask(btn.dataset.deleteTask));
+      });
+    }
+
+    function renderRoomsView() {
+      const container = document.getElementById('roomsGridContainer');
+      const dueToday = getTasksForWeekday(state.selectedWeekday);
+
+      container.innerHTML = state.rooms.map(room => {
+        const allRoomTasks = state.tasks.filter(t => t.roomId === room.id);
+        const roomDueToday = dueToday.filter(t => t.roomId === room.id);
+        const doneToday = roomDueToday.filter(t => isTaskDone(t.id)).length;
+        const hasDue = roomDueToday.length > 0;
+        const pct = hasDue ? Math.round((doneToday / roomDueToday.length) * 100) : 0;
+        const badgeClass = !hasDue
+          ? 'bg-slate-100 text-slate-600'
+          : (pct === 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-50 text-amber-700');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between group">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl shrink-0">${room.emoji}</span>
+                  <div class="min-w-0">
+                    <h3 class="font-bold text-slate-900 truncate">${escapeHtml(room.name)}</h3>
+                    <p class="text-xs text-slate-400">${allRoomTasks.length} tarefas cadastradas</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full ${badgeClass}">
+                    ${hasDue ? `${doneToday}/${roomDueToday.length} hoje` : 'Livre hoje'}
+                  </span>
+                  <button type="button" data-delete-room="${room.id}" class="delete-room-btn opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Excluir cômodo">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="w-full h-1.5 bg-slate-100 rounded-full mb-4 overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+
+              <ul class="space-y-2 mb-4 max-h-56 overflow-y-auto pr-1">
+                ${allRoomTasks.length === 0 ? '<li class="text-xs text-slate-400 italic">Sem tarefas ainda.</li>' : allRoomTasks.map(t => {
+                  const isDue = isTaskDueOnWeekday(t, state.selectedWeekday);
+                  const done = isDue && isTaskDone(t.id);
+                  return `
+                    <li class="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg ${isDue ? 'bg-slate-50' : 'opacity-70'}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${isDue
+                          ? `<input type="checkbox" data-task-id="${t.id}" class="room-task-cb w-4 h-4 rounded border-slate-300 accent-emerald-600 cursor-pointer shrink-0" ${done ? 'checked' : ''} />`
+                          : '<span class="w-4 h-4 flex items-center justify-center text-slate-300 shrink-0">•</span>'
+                        }
+                        <span class="truncate ${done ? 'task-done-text' : 'text-slate-700 font-medium'}">${escapeHtml(t.title)}</span>
+                      </div>
+                      <span class="shrink-0 text-[10px] font-semibold text-slate-400">${t.freq === 'daily' ? 'Diário' : t.freq === 'weekly' ? 'Semanal' : 'Mensal'}</span>
+                    </li>
+                  `;
+                }).join('')}
+              </ul>
+            </div>
+
+            <button type="button" data-add-for-room="${room.id}" class="add-for-room-btn w-full py-2.5 sm:py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Adicionar tarefa neste cômodo</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.room-task-cb').forEach(cb => {
+        cb.addEventListener('change', () => toggleTaskDone(cb.dataset.taskId));
+      });
+      container.querySelectorAll('.add-for-room-btn').forEach(btn => {
+        btn.addEventListener('click', () => openTaskModal(btn.dataset.addForRoom));
+      });
+      container.querySelectorAll('.delete-room-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteRoom(btn.dataset.deleteRoom));
+      });
+    }
+
+    function renderScheduleView() {
+      const container = document.getElementById('scheduleColumnsContainer');
+      const groups = [
+        { key: 'daily', title: 'Rotina Diária', subtitle: 'Manutenção rápida todos os dias', badgeClass: 'bg-emerald-100 text-emerald-700', icon: 'sun' },
+        { key: 'weekly', title: 'Rotina Semanal', subtitle: 'Limpeza mais completa por dia', badgeClass: 'bg-sky-100 text-sky-700', icon: 'calendar-range' },
+        { key: 'monthly', title: 'Rotina Mensal', subtitle: 'Limpeza profunda programada', badgeClass: 'bg-violet-100 text-violet-700', icon: 'sparkles' }
+      ];
+
+      container.innerHTML = groups.map(g => {
+        const items = state.tasks.filter(t => t.freq === g.key);
+        if (g.key === 'weekly') {
+          items.sort((a, b) => (((a.weekday ?? 0) + 6) % 7) - (((b.weekday ?? 0) + 6) % 7));
+        }
+        if (g.key === 'monthly') {
+          items.sort((a, b) => (a.monthDay || 1) - (b.monthDay || 1));
+        }
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl ${g.badgeClass} flex items-center justify-center">
+                  <i data-lucide="${g.icon}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-900 text-sm">${g.title}</h3>
+                  <p class="text-xs text-slate-500">${g.subtitle}</p>
+                </div>
+              </div>
+              <span class="text-xs font-bold text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">${items.length}</span>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+              ${items.length === 0 ? '<p class="p-4 text-xs text-slate-400 italic">Nenhuma tarefa nesta frequência.</p>' : items.map(task => {
+                const room = state.rooms.find(r => r.id === task.roomId) || { emoji: '🏠', name: 'Casa' };
+                const whenLabel = task.freq === 'daily'
+                  ? 'Todos os dias'
+                  : task.freq === 'weekly'
+                    ? (WEEKDAYS.find(w => w.id === Number(task.weekday))?.full || '')
+                    : `Todo dia ${task.monthDay}`;
+                return `
+                  <div class="p-3.5 flex items-start justify-between gap-2 hover:bg-slate-50/70 group">
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-slate-800">${escapeHtml(task.title)}</p>
+                      <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
+                        <span>${room.emoji} ${escapeHtml(room.name)}</span>
+                        <span>•</span>
+                        <span class="font-medium text-slate-600">${whenLabel}</span>
+                        <span>•</span>
+                        <span>${task.minutes} min</span>
+                      </div>
+                    </div>
+                    <button type="button" data-delete-task="${task.id}" class="delete-sched-btn opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 p-2 sm:p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Excluir">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.delete-sched-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteTask(btn.dataset.deleteTask));
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function openTaskModal(preselectedRoomId = null) {
+      const modal = document.getElementById('taskModal');
+      const roomSelect = document.getElementById('taskRoom');
+      roomSelect.innerHTML = state.rooms.map(r => `<option value="${r.id}">${r.emoji} ${escapeHtml(r.name)}</option>`).join('');
+      if (preselectedRoomId) roomSelect.value = preselectedRoomId;
+      document.getElementById('taskTitle').value = '';
+      document.getElementById('taskMinutes').value = 15;
+      document.getElementById('taskFreq').value = 'daily';
+      document.getElementById('taskWeekday').value = String(state.selectedWeekday);
+      updateFreqInputs();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('taskTitle').focus();
+    }
+
+    function closeTaskModal() {
+      const modal = document.getElementById('taskModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateFreqInputs() {
+      const freq = document.getElementById('taskFreq').value;
+      document.getElementById('taskWeekdayWrapper').classList.toggle('hidden', freq !== 'weekly');
+      document.getElementById('taskMonthDayWrapper').classList.toggle('hidden', freq !== 'monthly');
+    }
+
+    function openRoomModal() {
+      const modal = document.getElementById('roomModal');
+      document.getElementById('roomName').value = '';
+      renderEmojiPicker();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('roomName').focus();
+    }
+
+    function closeRoomModal() {
+      const modal = document.getElementById('roomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderEmojiPicker() {
+      const picker = document.getElementById('roomEmojiPicker');
+      picker.innerHTML = ROOM_EMOJIS.map(em => {
+        const active = em === state.selectedEmoji;
+        return `<button type="button" data-emoji="${em}" class="emoji-btn w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition ${active ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200' : 'border-slate-200 hover:bg-slate-50'}">${em}</button>`;
+      }).join('');
+      picker.querySelectorAll('.emoji-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedEmoji = btn.dataset.emoji;
+          renderEmojiPicker();
+        });
+      });
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmAction = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmAction = null;
+    }
+
+    function render() {
+      formatHeaderDate();
+      renderTabs();
+      renderKPIs();
+      renderWeekdaySelector();
+      renderFilters();
+      renderTodayView();
+      renderRoomsView();
+      renderScheduleView();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Event bindings
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.querySelectorAll('.status-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.statusFilter = btn.dataset.status;
+        render();
+      });
+    });
+
+    document.getElementById('roomFilterSelect').addEventListener('change', (e) => {
+      state.roomFilter = e.target.value;
+      render();
+    });
+
+    document.getElementById('btnOpenTaskModal').addEventListener('click', () => openTaskModal());
+    document.getElementById('btnCloseTaskModal').addEventListener('click', closeTaskModal);
+    document.getElementById('btnCancelTaskModal').addEventListener('click', closeTaskModal);
+    document.getElementById('taskFreq').addEventListener('change', updateFreqInputs);
+
+    document.getElementById('taskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('taskTitle').value.trim();
+      const roomId = document.getElementById('taskRoom').value;
+      const minutes = Math.max(1, Number(document.getElementById('taskMinutes').value) || 10);
+      const freq = document.getElementById('taskFreq').value;
+      if (!title || !roomId) return;
+
+      const newTask = {
+        id: 't_' + Date.now(),
+        roomId,
+        title,
+        freq,
+        minutes
+      };
+      if (freq === 'weekly') newTask.weekday = Number(document.getElementById('taskWeekday').value);
+      if (freq === 'monthly') newTask.monthDay = Math.min(31, Math.max(1, Number(document.getElementById('taskMonthDay').value) || 15));
+
+      state.tasks.push(newTask);
+      saveState();
+      closeTaskModal();
+      render();
+      showToast('Nova tarefa adicionada!');
+    });
+
+    document.getElementById('btnOpenRoomModal').addEventListener('click', openRoomModal);
+    document.getElementById('btnCloseRoomModal').addEventListener('click', closeRoomModal);
+    document.getElementById('btnCancelRoomModal').addEventListener('click', closeRoomModal);
+
+    document.getElementById('roomForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('roomName').value.trim();
+      if (!name) return;
+      state.rooms.push({
+        id: 'r_' + Date.now(),
+        name,
+        emoji: state.selectedEmoji
+      });
+      saveState();
+      closeRoomModal();
+      render();
+      showToast(`Cômodo "${name}" criado!`);
+    });
+
+    document.getElementById('btnResetDay').addEventListener('click', () => {
+      const w = WEEKDAYS.find(d => d.id === state.selectedWeekday);
+      openConfirm(
+        'Desmarcar tarefas do dia',
+        `Deseja desmarcar todas as tarefas concluídas de ${w ? w.full : 'hoje'}?`,
+        () => {
+          delete state.completedByDate[getDateKeyForWeekday(state.selectedWeekday)];
+          saveState();
+          render();
+          showToast('Tarefas do dia desmarcadas.');
+        }
+      );
+    });
+
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      openConfirm(
+        'Restaurar rotina padrão',
+        'Isso restaurará os cômodos e tarefas originais e limpará o progresso salvo. Continuar?',
+        () => {
+          state.rooms = structuredClone(DEFAULT_ROOMS);
+          state.tasks = structuredClone(DEFAULT_TASKS);
+          state.completedByDate = {};
+          state.roomFilter = 'all';
+          saveState();
+          render();
+          showToast('Rotina padrão restaurada.');
+        }
+      );
+    });
+
+    document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      if (typeof pendingConfirmAction === 'function') pendingConfirmAction();
+      closeConfirm();
+    });
+
+    // Close modals when tapping backdrop or pressing Escape
+    document.getElementById('taskModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeTaskModal();
+    });
+    document.getElementById('roomModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeRoomModal();
+    });
+    document.getElementById('confirmModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeConfirm();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeTaskModal();
+        closeRoomModal();
+        closeConfirm();
+      }
+    });
+
+    loadState();
+    render();
+  </script>
+</body>
+</html>

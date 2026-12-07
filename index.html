@@ -36,20 +36,39 @@
 <body class="min-h-screen antialiased">
   <div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
     <!-- Top Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
       <div>
         <div class="flex items-center gap-2.5">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
             <i data-lucide="sparkles" class="w-5 h-5"></i>
           </div>
           <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Casa em Ordem</h1>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Casa em Ordem</h1>
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 text-slate-600">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                Modo local
+              </span>
+            </div>
             <p id="headerDateLabel" class="text-sm text-slate-500 font-medium"></p>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Auth / Cloud Sync Controls -->
+        <button id="btnGoogleSignIn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition shadow-sm">
+          <i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i>
+          <span>Sincronizar Google</span>
+        </button>
+
+        <div id="userAccountBar" class="hidden items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm">
+          <span id="userDisplayLabel" class="text-xs font-semibold text-slate-700 max-w-[140px] truncate"></span>
+          <button id="btnSignOut" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-1.5 py-0.5 rounded-md hover:bg-rose-50 transition" title="Sair da conta Google">
+            Sair
+          </button>
+        </div>
+
         <button id="btnOpenRoomModal" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition shadow-sm">
           <i data-lucide="home" class="w-4 h-4 text-emerald-600"></i>
           <span>Novo Cômodo</span>
@@ -279,7 +298,49 @@
     <span id="toastText"></span>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA2MjJFm2ESPhs9LDn16ZiGrOeUbhOO3vs",
+      authDomain: "casa-em-ordem-96966.firebaseapp.com",
+      projectId: "casa-em-ordem-96966",
+      storageBucket: "casa-em-ordem-96966.firebasestorage.app",
+      messagingSenderId: "1068839657256",
+      appId: "1:1068839657256:web:871cec671181672de7fa1d",
+      measurementId: "G-PZRWP6QYQW"
+    };
+
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let googleProvider = null;
+
+    try {
+      firebaseApp = initializeApp(firebaseConfig);
+      auth = getAuth(firebaseApp);
+      db = getFirestore(firebaseApp);
+      googleProvider = new GoogleAuthProvider();
+    } catch (e) {
+      // Fallback safely to local-only mode if Firebase fails to initialize
+    }
+
     const STORAGE_KEY = 'casa_em_ordem_v1';
 
     const WEEKDAYS = [
@@ -368,13 +429,62 @@
       selectedEmoji: ROOM_EMOJIS[5],
       rooms: [],
       tasks: [],
-      completedByDate: {} // { 'YYYY-MM-DD': { [taskId]: true } }
+      completedByDate: {}
     };
 
+    let currentUser = null;
+    let unsubscribeCloud = null;
     let pendingConfirmAction = null;
     let toastTimer = null;
 
-    function loadState() {
+    function setSyncBadge(mode, label) {
+      const badge = document.getElementById('syncStatusBadge');
+      if (mode === 'cloud') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${escapeHtml(label || 'Nuvem ativa')}`;
+      } else if (mode === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-700';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>${escapeHtml(label || 'Sincronizando...')}`;
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${escapeHtml(label || 'Erro na nuvem')}`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 text-slate-600';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>${escapeHtml(label || 'Modo local')}`;
+      }
+    }
+
+    function updateAuthUI() {
+      const btnSignIn = document.getElementById('btnGoogleSignIn');
+      const accountBar = document.getElementById('userAccountBar');
+      const userLabel = document.getElementById('userDisplayLabel');
+
+      if (currentUser) {
+        btnSignIn.classList.add('hidden');
+        accountBar.classList.remove('hidden');
+        accountBar.classList.add('flex');
+        userLabel.textContent = currentUser.displayName || currentUser.email || 'Conta Google';
+      } else {
+        btnSignIn.classList.remove('hidden');
+        accountBar.classList.add('hidden');
+        accountBar.classList.remove('flex');
+        setSyncBadge('local', 'Modo local');
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          rooms: state.rooms,
+          tasks: state.tasks,
+          completedByDate: state.completedByDate
+        }));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function loadLocalCache() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -392,16 +502,118 @@
       state.completedByDate = {};
     }
 
-    function saveState() {
+    async function saveCloudState() {
+      if (!db || !currentUser) return;
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        setSyncBadge('syncing', 'Salvando...');
+        const userDocRef = doc(db, 'users', currentUser.uid, 'app', 'casa_em_ordem');
+        await setDoc(userDocRef, {
           rooms: state.rooms,
           tasks: state.tasks,
-          completedByDate: state.completedByDate
-        }));
-      } catch (e) {
-        // Ignore storage restrictions
+          completedByDate: state.completedByDate,
+          updatedAt: Date.now()
+        });
+        setSyncBadge('cloud', 'Nuvem ativa');
+      } catch (err) {
+        setSyncBadge('error', 'Sem permissão no Firestore');
+        if (err && err.code === 'permission-denied') {
+          showToast('Configure as regras do Firestore no Firebase Console.');
+        } else {
+          showToast('Erro ao salvar na nuvem (salvo localmente).');
+        }
       }
+    }
+
+    function saveState() {
+      saveLocalCache();
+      if (currentUser) {
+        saveCloudState();
+      }
+    }
+
+    async function startCloudSync(user) {
+      if (!db || !user) return;
+      if (unsubscribeCloud) {
+        unsubscribeCloud();
+        unsubscribeCloud = null;
+      }
+
+      const userDocRef = doc(db, 'users', user.uid, 'app', 'casa_em_ordem');
+      setSyncBadge('syncing', 'Sincronizando...');
+
+      try {
+        const snap = await getDoc(userDocRef);
+        if (!snap.exists()) {
+          // First login: push current local data to Firestore
+          await setDoc(userDocRef, {
+            rooms: state.rooms,
+            tasks: state.tasks,
+            completedByDate: state.completedByDate,
+            updatedAt: Date.now()
+          });
+        }
+      } catch (err) {
+        setSyncBadge('error', 'Erro ao conectar banco');
+        if (err && err.code === 'permission-denied') {
+          showToast('Falta publicar as Regras do Firestore no Firebase.');
+        }
+        return;
+      }
+
+      unsubscribeCloud = onSnapshot(
+        userDocRef,
+        (docSnap) => {
+          if (!docSnap.exists()) return;
+          const data = docSnap.data();
+          if (Array.isArray(data.rooms) && data.rooms.length) state.rooms = data.rooms;
+          if (Array.isArray(data.tasks) && data.tasks.length) state.tasks = data.tasks;
+          if (data.completedByDate && typeof data.completedByDate === 'object') {
+            state.completedByDate = data.completedByDate;
+          }
+          saveLocalCache();
+          setSyncBadge('cloud', 'Nuvem ativa');
+          render();
+        },
+        (err) => {
+          setSyncBadge('error', 'Erro na sincronização');
+          if (err && err.code === 'permission-denied') {
+            showToast('Sem permissão no Firestore. Verifique as Regras.');
+          }
+        }
+      );
+    }
+
+    async function handleGoogleSignIn() {
+      if (!auth || !googleProvider) {
+        showToast('Firebase não inicializado.');
+        return;
+      }
+      try {
+        await signInWithPopup(auth, googleProvider);
+        showToast('Conectado com Google! Sincronizando...');
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+          } catch (redirectErr) {
+            showToast('Não foi possível abrir o login Google.');
+          }
+        } else if (err && err.code === 'auth/unauthorized-domain') {
+          showToast('Adicione o domínio do GitHub Pages nos domínios autorizados do Firebase.');
+        } else if (err && err.code !== 'auth/popup-closed-by-user') {
+          showToast('Erro ao entrar: ' + (err.code || 'tente novamente'));
+        }
+      }
+    }
+
+    async function handleSignOut() {
+      if (!auth) return;
+      if (unsubscribeCloud) {
+        unsubscribeCloud();
+        unsubscribeCloud = null;
+      }
+      await signOut(auth);
+      showToast('Você saiu da conta Google (modo local ativo).');
     }
 
     function showToast(msg) {
@@ -413,7 +625,7 @@
       toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, 2800);
+      }, 3400);
     }
 
     function isTaskDueOnWeekday(task, weekday) {
@@ -943,6 +1155,9 @@
     }
 
     // Event bindings
+    document.getElementById('btnGoogleSignIn').addEventListener('click', handleGoogleSignIn);
+    document.getElementById('btnSignOut').addEventListener('click', handleSignOut);
+
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.activeTab = btn.dataset.tab;
@@ -1047,7 +1262,6 @@
       closeConfirm();
     });
 
-    // Close modals when tapping backdrop or pressing Escape
     document.getElementById('taskModal').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) closeTaskModal();
     });
@@ -1065,8 +1279,24 @@
       }
     });
 
-    loadState();
+    // Boot
+    loadLocalCache();
+    updateAuthUI();
     render();
+
+    if (auth) {
+      getRedirectResult(auth).catch(() => {});
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user || null;
+        updateAuthUI();
+        if (currentUser) {
+          startCloudSync(currentUser);
+        } else if (unsubscribeCloud) {
+          unsubscribeCloud();
+          unsubscribeCloud = null;
+        }
+      });
+    }
   </script>
 </body>
 </html>
